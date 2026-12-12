@@ -1,0 +1,76 @@
+# GPUStack custom inference backend profile.
+#
+# Engine: Strata (https://github.com/Niko1221/Strata), AMD HIP build.
+# Image:  ghcr.io/niko1221/strata:0.2.29-rocm-gfx120x
+#   Published for RX 9000 and Radeon AI PRO R9700 (gfx1200 / gfx1201), so it
+#   covers this host's R9700. Engine label:
+#   com.strata.engine=0.1.73-linux-x86_64-hip-rx9070.
+#   Pin the release tag, not latest-rocm-gfx120x, for reproducible deploys.
+#
+# The image entrypoint is /opt/strata/entrypoint.sh with Cmd "run". Strata is
+# configured entirely by environment variables, so this profile passes no
+# command-line arguments.
+#
+# Integration notes:
+# - The image's /data keeps the prepared pack and presets, but GPUStack gives
+#   custom backends no persistent /data volume. Each new container re-prepares
+#   the model (a few GB, slower first start); GPUStack's model file mount means
+#   nothing is downloaded again. Only one backend version is defined.
+# - API_KEY is deliberately "none". Strata otherwise requires
+#   "Authorization: Bearer <key>" on /v1/*, while GPUStack strips the client's
+#   Authorization header before proxying and has no upstream-key setting, so
+#   every /v1/* request would get 401. Strata treats "none" as "serve without
+#   an API key" (docs/DETAILS.md), which lets GPUStack's proxy through.
+#   Consequence: the model instance port itself is unauthenticated on the
+#   worker network. GPUStack's own API authentication still applies to clients.
+#   If you replace API_KEY, inference through GPUStack will return 401.
+# - MODEL_PATH accepts one .gguf file or a folder; GPUStack's {{model_path}}
+#   is mounted by the worker. MODEL/FAMILY are left unset so Strata identifies
+#   the file, as it does for local model files. Set them in the deployment's
+#   environment if you want to force a family/size mapping.
+# - GPU is left unset so Strata chooses the card. The gfx120x image only has
+#   kernels for gfx1200/gfx1201, so on a mixed AMD host it must pick the R9700;
+#   set GPU=0 explicitly if a future image sees the integrated GPU first.
+# - Keep Backend Parameters empty: the entrypoint treats a first argv that is
+#   not "run"/"serve" as a command to exec, so stray args break startup.
+#   Configuration belongs in Environment Variables, not Backend Parameters.
+# - health_check_path is /health because it answers without a key. It reports
+#   200 once the server process is up, which can be before the model finishes
+#   loading; expect brief 503s right after the instance turns Running.
+#
+backend_name: strata-custom
+version_configs:
+  0.2.29-rocm-gfx120x-custom:
+    image_name: ghcr.io/niko1221/strata:0.2.29-rocm-gfx120x
+    run_command: null
+    entrypoint: null
+    built_in_frameworks: null
+    custom_framework: rocm
+    env: null
+default_version: 0.2.29-rocm-gfx120x-custom
+default_backend_param: []
+default_run_command: ''
+default_entrypoint: ''
+health_check_path: /health
+description: >
+  Strata is a local inference engine built for large models on consumer GPUs,
+  with an AMD HIP backend for RDNA 4 (RX 9000 and Radeon AI PRO R9700).
+
+  It serves an OpenAI-compatible API and an Anthropic-compatible API, and reads
+  GGUF, Strata .strata packs, or Hugging Face safetensors. In this container it
+  runs the LLM plus its prepared expert pack on the AMD card.
+
+  Use the gfx120x image for this host; other card families need their own
+  flavor. GPUStack passes the model file and serving port through MODEL_PATH
+  and PORT.
+default_env:
+  API_KEY: "none"
+  PORT: "{{port}}"
+  MODEL_PATH: "{{model_path}}"
+  VISION: "off"
+  DRAFTING: "off"
+  TUNE: "skip"
+enabled: true
+backend_source: community
+parameter_format: space
+common_parameters: []
