@@ -5,3 +5,5 @@
 apps/traefik/config/dynamic/tailnet.yml
 # Rendered by apps/glance/setup.sh from TAILNET_DOMAIN / tailscale.
 apps/glance/glance.env
+# Rendered by apps/gpustack-worker/setup.sh; holds the registration token.
+apps/gpustack-worker/worker.env

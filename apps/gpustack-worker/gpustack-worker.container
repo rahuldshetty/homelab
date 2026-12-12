@@ -1,0 +1,50 @@
+[Unit]
+Description=GPUStack worker (Podman runtime)
+
+[Container]
+ContainerName=gpustack-worker
+Image=docker.io/gpustack/gpustack:v2.3.1
+# Host network: the server proxies to this worker's 10150 and to the inference
+# port range, both bound on the host.
+Network=host
+Environment=TZ=Asia/Kolkata
+# gpustack-runtime selects its Podman deployer from this socket. The value is
+# also the built-in default; stated here so a stray CONTAINER_HOST cannot
+# redirect the worker to another runtime.
+Environment=GPUSTACK_RUNTIME_PODMAN_HOST=http+unix:///run/podman/podman.sock
+# gpustack-runtime injects GPUs into model containers with CDI, not a Docker
+# runtime plugin. It writes <kind>.yaml here; host Podman resolves amd.com/gpu
+# through its cdi_spec_dirs (see setup.sh and the mount below).
+Environment=GPUSTACK_RUNTIME_DEPLOY_CDI_SPECS_DIRECTORY=/var/run/cdi
+# Server URL, registration token, worker name/IP and data dirs; rendered by
+# setup.sh because a Quadlet file cannot read .env.
+EnvironmentFile=%h/Documents/minipc/apps/gpustack-worker/worker.env
+# Same absolute path inside and out: the worker hands these paths to the Podman
+# API for the inference containers it creates, and Podman resolves them on the
+# host, not inside this container.
+Volume=%h/media/appdata/gpustack-worker:%h/media/appdata/gpustack-worker:z
+Volume=%h/media/models/gpustack-worker:%h/media/models/gpustack-worker:z
+# Generated CDI specs must land where the host Podman (the process creating the
+# model containers through the socket) can read them.
+Volume=%h/.local/share/gpustack-worker/cdi:/var/run/cdi:z
+# AMD R9700: KFD plus DRM nodes, for the worker's own detection and for the
+# model containers gpustack-runtime creates.
+AddDevice=/dev/kfd
+AddDevice=/dev/dri
+# type=bind fails loudly if the socket is missing; it is the worker's runtime.
+Mount=type=bind,source=%t/podman/podman.sock,destination=/run/podman/podman.sock
+# Required, and measured for the other socket users: the mounted socket carries
+# a host SELinux type that container_t cannot connect to, and socket files
+# cannot be :Z-relabelled. Cost: this container runs unconfined (spc_t).
+SecurityLabelDisable=true
+NoNewPrivileges=true
+# Give GPUStack's child containers/backends time to shut down.
+StopTimeout=60
+
+[Service]
+Restart=always
+# A cold image pull can exceed systemd's 90s start limit.
+TimeoutStartSec=900
+
+[Install]
+WantedBy=default.target
