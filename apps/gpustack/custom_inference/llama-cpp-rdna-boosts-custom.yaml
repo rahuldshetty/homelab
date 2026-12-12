@@ -1,0 +1,106 @@
+# GPUStack custom inference backend profile.
+#
+# Engine: llama.cpp plus the rdna-boosts RDNA patch set
+#   https://github.com/stew675/llama-cpp-rdna-boosts
+# Image: ghcr.io/stew675/llama-cpp-rdna-boosts
+#   One multi-arch ROCm 10.2 image; /app/llama-server is its entrypoint.
+#   Carries per-arch HIP backend libraries for gfx1030, gfx1100-gfx1103,
+#   gfx1150-gfx1153 and gfx1200/gfx1201. The Radeon AI PRO R9700 is gfx1201,
+#   so it is covered natively -- no HSA_OVERRIDE_GFX_VERSION is needed.
+#
+# Import: Model Service -> Inference Backends -> Add Backend -> paste this file.
+# GPUStack pulls and manages the image; nothing is built locally.
+#
+# The tag below is release-pinned and immutable. `latest`, `rocm-10.2` and
+# `full-rocm-10.2` are moving aliases of the same image; keep the pinned tag in
+# this file so deployments stay reproducible. The image is ~10.7 GiB compressed
+# (~25-29 GiB on disk); pre-pull on the worker if the first deployment might
+# otherwise hit GPUStack's startup timeout:
+#   podman pull ghcr.io/stew675/llama-cpp-rdna-boosts:rocm-10.2-v19-8e821c729-r497
+
+backend_name: llama-cpp-rdna-boosts-custom
+owner_principal_id: null
+
+description: >
+  llama.cpp with the rdna-boosts RDNA patch set: upstream llama.cpp at the
+  pinned fork point plus 19 RDNA performance and correctness blocks (WMMA
+  flash attention, quantized prefill GEMM, k-quant decode, chunked GDN
+  prefill, MoE host tier, prompt admission, qwen4exp and related work), built
+  against ROCm 10.2. The image ships one HIP backend library per architecture
+  and loads only the ones matching the visible GPUs, covering RDNA4 gfx1200/
+  gfx1201 (RX 9070/9060 series, Radeon AI PRO R9700/R9600), RDNA3 gfx1100-
+  gfx1103, RDNA3.5 gfx1150-gfx1153 and best-effort RDNA2 gfx1030. All tuned
+  paths are default-on; no extra environment variables are required. Only
+  GGUF models are supported.
+
+default_version: rocm-10.2-v19-8e821c729-r497
+
+# Placeholders substituted by GPUStack per scheduled instance:
+#   {{model_path}}  mounted GGUF file
+#   {{port}}        allocated serving port
+#   {{model_name}}  deployment name, exposed as the served model alias
+#   {{worker_ip}}, {{gpu_count}}, {{gpu_ids}} and {{VAR_NAME}} are also
+#   available. Quote values that can contain spaces: the rendered command is
+#   split POSIX-style.
+#
+# --gpu-layers 999 offloads every layer to ROCm. Override it with
+# --gpu-layers N in the deployment's Backend Parameters for partial offload;
+# user parameters are appended after this command, so the later value wins.
+default_run_command: >-
+  -m {{model_path}} --host 0.0.0.0 --port {{port}} --alias {{model_name}}
+  --gpu-layers 999
+
+# The image entrypoint is /app/llama-server; GPUStack appends the arguments
+# above. No entrypoint override is needed.
+default_entrypoint: ''
+
+health_check_path: /v1/models
+parameter_format: space
+
+# Suggestions shown in the deployment form; they do not change the command.
+# The MoE flags are worth keeping visible: this build's expert-cache and
+# -ncmoe paths are the main way to run a model larger than the R9700's VRAM.
+common_parameters:
+  - '--ctx-size'
+  - '--batch-size'
+  - '--ubatch-size'
+  - '--keep'
+  - '--parallel'
+  - '--cache-type-k'
+  - '--cache-type-v'
+  - '--flash-attn'
+  - '--kv-offload'
+  - '--no-kv-offload'
+  - '--gpu-layers'
+  - '--split-mode'
+  - '--tensor-split'
+  - '--main-gpu'
+  - '--device'
+  - '--n-cpu-moe'
+  - '--cpu-moe'
+  - '--override-tensor'
+  - '--threads'
+  - '--threads-batch'
+  - '--load-mode'
+  - '--lazy-mode'
+  - '--numa'
+  - '--jinja'
+  - '--chat-template'
+  - '--chat-template-file'
+  - '--reasoning-format'
+  - '--mmproj'
+  - '--lora'
+  - '--lora-scaled'
+  - '--embedding'
+  - '--pooling'
+  - '--rerank'
+  - '--metrics'
+  - '--slots'
+  - '--props'
+
+version_configs:
+  rocm-10.2-v19-8e821c729-r497:
+    image_name: ghcr.io/stew675/llama-cpp-rdna-boosts:rocm-10.2-v19-8e821c729-r497
+    # Matched against the worker's detected GPU backend ("rocm" for AMD);
+    # also used for compatibility checks and GPU placement.
+    custom_framework: rocm
