@@ -1,0 +1,36 @@
+[Unit]
+Description=GPUStack AI model serving control plane
+
+[Container]
+ContainerName=gpustack
+Image=docker.io/gpustack/gpustack:v2.3.1
+Network=media.network
+Environment=TZ=Asia/Kolkata
+# Server state: embedded PostgreSQL, config and generated secrets. nocow; see
+# setup.sh.
+Volume=%h/media/appdata/gpustack:/var/lib/gpustack:Z
+# Model cache (GPUStack's --cache-dir default is /cache). Kept out of appdata so
+# weights can be pruned, moved or backed up without the database. nocow; see
+# setup.sh.
+Volume=%h/media/models/gpustack:/cache:Z
+# ENTRYPOINT is `gpustack start`; these are its arguments.
+Exec=--data-dir /var/lib/gpustack --cache-dir /cache
+NoNewPrivileges=true
+# Embedded PostgreSQL and the gateway get time to shut down cleanly.
+StopTimeout=60
+Label=traefik.enable=true
+# GPUStack serves absolute /assets, /api and /docs paths, so it cannot share the
+# main origin under a path prefix (gpustack/gpustack#5270). It gets its own
+# entrypoint instead; TLS is served from the default store's tailnet cert.
+Label=traefik.http.routers.gpustack.rule=PathPrefix(`/`)
+Label=traefik.http.routers.gpustack.entrypoints=gpustack
+Label=traefik.http.routers.gpustack.tls=true
+Label=traefik.http.services.gpustack.loadbalancer.server.port=80
+
+[Service]
+Restart=always
+# A cold image pull (~1.9 GB) can exceed systemd's 90s start limit.
+TimeoutStartSec=900
+
+[Install]
+WantedBy=default.target

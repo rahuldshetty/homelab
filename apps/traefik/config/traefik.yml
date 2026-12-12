@@ -27,6 +27,11 @@ entryPoints:
     transport:
       respondingTimeouts:
         readTimeout: 1800
+  # GPUStack serves absolute /assets, /api and /docs paths and has no base-path
+  # option, so it cannot share the main origin. Routers on this entrypoint get
+  # TLS from the default store, i.e. the tailnet certificate.
+  gpustack:
+    address: ":8443"
   # Dashboard/API, published to 127.0.0.1 only by ../traefik.container.
   dashboard:
     address: ":8080"

@@ -8,6 +8,8 @@ Network=media.network
 # :80 needs net.ipv4.ip_unprivileged_port_start<=80; `check` verifies it.
 PublishPort=80:80
 PublishPort=443:443
+# GPUStack's own HTTPS entrypoint; it cannot share / under a path prefix.
+PublishPort=8443:8443
 # Dashboard/API, loopback only.
 PublishPort=127.0.0.1:8080:8080
 # Directory, not files: replacing an inode would orphan a file mount.

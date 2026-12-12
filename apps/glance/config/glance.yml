@@ -61,6 +61,10 @@ pages:
                     url: /qbit/
                   - title: Calibre-Web
                     url: /ebooks/
+                  # GPUStack owns a whole origin (no base-path support), so it
+                  # lives on its own Traefik entrypoint rather than a path here.
+                  - title: GPUStack
+                    url: https://${TAILNET_DOMAIN}:8443/
                   - title: Traefik
                     url: /traefik/
 

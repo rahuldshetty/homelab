@@ -3,3 +3,5 @@
 
 # Rendered by apps/traefik/setup.sh from tailnet.yml.in.
 apps/traefik/config/dynamic/tailnet.yml
+# Rendered by apps/glance/setup.sh from TAILNET_DOMAIN / tailscale.
+apps/glance/glance.env
