@@ -65,6 +65,10 @@ pages:
                   # lives on its own Traefik entrypoint rather than a path here.
                   - title: GPUStack
                     url: https://${TAILNET_DOMAIN}:8443/
+                  # ComfyUI runs on the host via `scripts/tailscale-serve.sh`
+                  # in the comfyUI project (Tailscale Serve on port 8444).
+                  - title: ComfyUI
+                    url: https://${TAILNET_DOMAIN}:8444/
                   - title: Traefik
                     url: /traefik/
 
