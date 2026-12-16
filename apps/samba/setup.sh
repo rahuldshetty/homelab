@@ -211,12 +211,13 @@ fi
 
 # --- reload -----------------------------------------------------------------
 
-# smbd caches smb.conf; SIGHUP makes new shares appear without dropping sessions.
+# A reload (SIGHUP) leaves existing SMB sessions on their old share
+# permissions; restart smbd so new shares and access modes take effect.
 if (( config_changed )) && systemctl is-active --quiet smb; then
-  if as_root systemctl reload smb; then
-    did 'reloaded smbd config'
+  if as_root systemctl restart smb; then
+    did 'restarted smbd to apply config'
   else
-    note 'could not reload smbd; the config applies on next restart'
+    note 'could not restart smbd; the config applies on next restart'
   fi
 fi
 
