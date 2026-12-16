@@ -69,6 +69,10 @@ pages:
                   # in the comfyUI project (Tailscale Serve on port 8444).
                   - title: ComfyUI
                     url: https://${TAILNET_DOMAIN}:8444/
+                  # SD WebUI runs on the host via apps/sd-webui (Tailscale Serve
+                  # on port 8445).
+                  - title: SD WebUI
+                    url: https://${TAILNET_DOMAIN}:8445/
                   - title: Traefik
                     url: /traefik/
 

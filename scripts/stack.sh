@@ -8,6 +8,7 @@ set -euo pipefail
 REPO_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 APPS_DIR="${REPO_ROOT}/apps"
 UNIT_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/containers/systemd"
+USER_UNIT_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
 USER_NAME="$(id -un)"
 USER_ID="$(id -u)"
 API_SOCKET="${XDG_RUNTIME_DIR:-/run/user/${USER_ID}}/podman/podman.sock"
@@ -22,10 +23,12 @@ fi
 
 mapfile -t ALL_NETWORKS < <(find "$APPS_DIR" -mindepth 2 -maxdepth 2 -type f -name '*.network' | sort)
 mapfile -t ALL_CONTAINERS < <(find "$APPS_DIR" -mindepth 2 -maxdepth 2 -type f -name '*.container' | sort)
+mapfile -t ALL_HOST_UNITS < <(find "$APPS_DIR" -mindepth 2 -maxdepth 2 -type f -name '*.service' | sort)
 
 TARGET=''      # app name; empty means the whole stack
 NETWORKS=()    # selected units
 CONTAINERS=()
+HOST_UNITS=()  # host-level systemd user units
 SERVICES=()
 
 ok()   { printf '%-9s %s\n' 'ok'      "$*"; }
@@ -40,6 +43,7 @@ unit_service() {
   case "$(basename "$1")" in
     *.network)   printf '%s-network.service\n' "$(basename "$1" .network)" ;;
     *.container) printf '%s.service\n'         "$(basename "$1" .container)" ;;
+    *.service)   printf '%s\n'                 "$(basename "$1")" ;;
   esac
 }
 unit_key() { sed -n "s/^$2=//p" "$1" | head -n1; }
@@ -47,7 +51,7 @@ unit_key() { sed -n "s/^$2=//p" "$1" | head -n1; }
 # Unique app directories behind the current selection.
 selected_apps() {
   local f
-  { for f in "${NETWORKS[@]}" "${CONTAINERS[@]}"; do dirname "$f"; done; } | sort -u
+  { for f in "${NETWORKS[@]}" "${CONTAINERS[@]}" "${HOST_UNITS[@]}"; do dirname "$f"; done; } | sort -u
 }
 
 # Optional per-app hook apps/<app>/setup.sh, idempotent and no sudo; runs
@@ -70,7 +74,7 @@ set_scope() {
     info "apps: $(cd "$APPS_DIR" && printf '%s ' */ | tr -d '/')"
     exit 2
   fi
-  NETWORKS=(); CONTAINERS=(); SERVICES=()
+  NETWORKS=(); CONTAINERS=(); HOST_UNITS=(); SERVICES=()
   local f
   for f in "${ALL_NETWORKS[@]}"; do
     [[ -z "$TARGET" || "$f" == "${APPS_DIR}/${TARGET}/"* ]] || continue
@@ -79,6 +83,10 @@ set_scope() {
   for f in "${ALL_CONTAINERS[@]}"; do
     [[ -z "$TARGET" || "$f" == "${APPS_DIR}/${TARGET}/"* ]] || continue
     CONTAINERS+=("$f"); SERVICES+=("$(unit_service "$f")")
+  done
+  for f in "${ALL_HOST_UNITS[@]}"; do
+    [[ -z "$TARGET" || "$f" == "${APPS_DIR}/${TARGET}/"* ]] || continue
+    HOST_UNITS+=("$f"); SERVICES+=("$(unit_service "$f")")
   done
   (( ${#SERVICES[@]} )) || { bad "no units found under apps/${TARGET:-}"; exit 1; }
 }
@@ -168,11 +176,26 @@ check_installed() {
       || { bad "not linked: $(basename "$f") (run install)"; rc=1; }
   done
 
+  for f in "${HOST_UNITS[@]}"; do
+    [[ -L "${USER_UNIT_DIR}/$(basename "$f")" ]] && ok "linked $(basename "$f")" \
+      || { bad "not linked: $(basename "$f") (run install)"; rc=1; }
+  done
+
   for s in "${SERVICES[@]}"; do
     if systemctl --user cat "$s" >/dev/null 2>&1; then
       ok "generated ${s}"
     else
       bad "not generated: ${s} (run install)"
+      rc=1
+    fi
+  done
+
+  for f in "${HOST_UNITS[@]}"; do
+    s="$(unit_service "$f")"
+    if systemctl --user is-enabled --quiet "$s" 2>/dev/null; then
+      ok "enabled ${s}"
+    else
+      bad "not enabled: ${s} (run install)"
       rc=1
     fi
   done
@@ -231,6 +254,13 @@ cmd_install() {
     ln -sfn "$f" "${UNIT_DIR}/$(basename "$f")"
     did "linked $(basename "$f")"
   done
+  if (( ${#HOST_UNITS[@]} )); then
+    mkdir -p "$USER_UNIT_DIR"
+  fi
+  for f in "${HOST_UNITS[@]}"; do
+    ln -sfn "$f" "${USER_UNIT_DIR}/$(basename "$f")"
+    did "linked $(basename "$f")"
+  done
 
   systemctl --user daemon-reload
   did 'systemctl --user daemon-reload'
@@ -246,6 +276,12 @@ cmd_install() {
     s="$(unit_service "$f")"
     systemctl --user restart "$s"
     did "restarted ${s}"
+  done
+  for f in "${HOST_UNITS[@]}"; do
+    s="$(unit_service "$f")"
+    systemctl --user enable "$s" >/dev/null
+    systemctl --user restart "$s"
+    did "enabled and restarted ${s}"
   done
 
   if (( ${#CONTAINERS[@]} )) && grep -q 'traefik\.http\.routers\.' "${CONTAINERS[@]}" 2>/dev/null; then
@@ -384,6 +420,13 @@ cmd_uninstall() {
     name="$(unit_key "$f" ContainerName)"
     [[ -n "$name" ]] && podman rm -f "$name" >/dev/null 2>&1 || true
     rm -f "${UNIT_DIR}/$(basename "$f")"
+    did "unlinked $(basename "$f")"
+  done
+
+  for f in "${HOST_UNITS[@]}"; do
+    s="$(unit_service "$f")"
+    systemctl --user disable --now "$s" 2>/dev/null || true
+    rm -f "${USER_UNIT_DIR}/$(basename "$f")"
     did "unlinked $(basename "$f")"
   done
 

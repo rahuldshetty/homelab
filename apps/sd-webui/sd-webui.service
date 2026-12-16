@@ -1,0 +1,15 @@
+[Unit]
+Description=Stable Diffusion WebUI Forge Neo
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/Documents/sd-webui-forge-neo
+ExecStart=%h/Documents/sd-webui-forge-neo/webui-user.sh
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=30
+
+[Install]
+WantedBy=default.target

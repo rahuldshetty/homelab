@@ -1,9 +1,9 @@
 # minipc
 
 A small rootless Podman + Quadlet stack behind Traefik, reachable over Tailscale
-only. Apps live in `apps/<name>/` (a `.container` unit plus an optional
-`setup.sh`); shared Podman networks live in `apps/networks/`. `scripts/stack.sh`
-deploys both as systemd user services.
+only. Apps live in `apps/<name>/` (a `.container` or host `.service` unit plus
+an optional `setup.sh`); shared Podman networks live in `apps/networks/`.
+`scripts/stack.sh` deploys both as systemd user services.
 
 <!-- Replace with a real screenshot: docs/glance.png -->
 ![Glance dashboard](docs/glance.png)
@@ -57,3 +57,10 @@ apps/samba/setup.sh           # needs root
 ```
 
 See `apps/samba/README.md` for the SELinux caveat.
+
+## SD WebUI (host-level)
+
+`apps/sd-webui/` runs the Forge Neo WebUI from
+`~/Documents/sd-webui-forge-neo/webui-user.sh` on `127.0.0.1:7860` via a
+systemd user unit and exposes it on the tailnet with Tailscale Serve on `:8445`
+(linked from Glance). See `apps/sd-webui/README.md`.
