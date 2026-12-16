@@ -12,7 +12,7 @@ APP_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 SMB_CONF=/etc/samba/smb.conf
 SMB_CONF_SRC="${APP_DIR}/smb.conf"
 OLD_UNIT=/etc/systemd/system/smb.service
-SE_BOOL=samba_export_all_ro
+SE_BOOLS=(samba_export_all_ro samba_export_all_rw)
 
 # The share is owned by, and served as, the invoking user; stay correct if the
 # script is launched as `sudo apps/samba/setup.sh`.
@@ -146,21 +146,26 @@ fi
 
 # --- selinux ----------------------------------------------------------------
 
-# downloads is container_file_t, Steam is data_home_t; both are covered by the
-# stock boolean -- no custom policy module.
+# downloads is container_file_t, Steam is data_home_t; AI outputs are
+# user_home_t, and writable shares need read-write access -- all covered by the
+# stock booleans, no custom policy module.
 if ! getenforce 2>/dev/null | grep -q '^Enforcing$'; then
-  note 'SELinux not enforcing: no boolean needed'
-elif [[ "$(getsebool "$SE_BOOL" 2>/dev/null | awk '{print $NF}')" == on ]]; then
-  ok "SELinux boolean ${SE_BOOL} is on"
-elif (( CHECK_ONLY )); then
-  bad "SELinux boolean ${SE_BOOL} is off -- run: sudo setsebool -P ${SE_BOOL} on"
-  failed=1
-elif as_root setsebool -P "$SE_BOOL" on; then
-  did "enabled SELinux boolean ${SE_BOOL}"
-  changed=$((changed + 1))
+  note 'SELinux not enforcing: no booleans needed'
 else
-  bad "could not enable ${SE_BOOL} (need root)"
-  failed=1
+  for bool in "${SE_BOOLS[@]}"; do
+    if [[ "$(getsebool "$bool" 2>/dev/null | awk '{print $NF}')" == on ]]; then
+      ok "SELinux boolean ${bool} is on"
+    elif (( CHECK_ONLY )); then
+      bad "SELinux boolean ${bool} is off -- run: sudo setsebool -P ${bool} on"
+      failed=1
+    elif as_root setsebool -P "$bool" on; then
+      did "enabled SELinux boolean ${bool}"
+      changed=$((changed + 1))
+    else
+      bad "could not enable ${bool} (need root)"
+      failed=1
+    fi
+  done
 fi
 
 # `:Z` categories (s0:cN,cM) are unsatisfiable by smbd's s0 context; report stale.
