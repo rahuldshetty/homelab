@@ -24,14 +24,18 @@ else
   RUN_HOME="$HOME"
 fi
 # Must match the [name] and `path =` stanzas in smb.conf.
-SHARE_NAMES=(downloads steamapps)
+SHARE_NAMES=(downloads steamapps comfyui sd-webui)
 SHARE_DIRS=(
   "${RUN_HOME}/media/downloads"
   "${RUN_HOME}/.local/share/Steam/steamapps"
+  "${RUN_HOME}/Documents/comfyUI/ComfyUI/output"
+  "${RUN_HOME}/Documents/sd-webui-forge-neo/output"
 )
 SHARE_HINTS=(
   'install qbittorrent first (scripts/stack.sh install qbittorrent)'
   'launch Steam once so it creates the library'
+  'run ComfyUI once so it creates the output dir'
+  'create the output dir or run SD WebUI once'
 )
 
 CHECK_ONLY=0
