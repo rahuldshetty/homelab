@@ -1,0 +1,8 @@
+# Rendered by apps/cockpit/setup.sh from cockpit.conf.in; edits are overwritten.
+#
+# Browsers reach Cockpit through Tailscale Serve on https://<tailnet>:8446,
+# which proxies TLS to Cockpit's own listener on 127.0.0.1:9090. Cockpit only
+# accepts WebSocket origins it knows about; allow the tailnet origin (and the
+# Host header Tailscale preserves, which matches this origin).
+[WebService]
+Origins = https://@TAILNET_DOMAIN@:8446

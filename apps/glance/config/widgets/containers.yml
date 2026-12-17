@@ -1,20 +1,45 @@
-# Container status, read from podman's Docker-compatible API socket.
+# Container status, read from podman's rootless Docker-compatible API socket.
+# Every container shown here must have an entry: Glance uses this map as the
+# label overrides applied to the containers it fetches.
 - type: docker-containers
+  title: Containers
   sock-path: /run/podman/podman.sock
   containers:
     traefik:
       name: Traefik
-      description: Reverse proxy
+      description: Reverse proxy & routes
+      url: /traefik/
       icon: si:traefikproxy
+    glance:
+      name: Glance
+      description: Dashboard
+      url: /
+      icon: di:glance
     qbittorrent:
       name: qBittorrent
       description: Torrent client
+      url: /qbit/
       icon: si:qbittorrent
     calibre-web:
       name: Calibre-Web
       description: Ebook library
+      url: /ebooks/
       icon: si:calibreweb
-    glance:
-      name: Glance
-      description: Dashboard
-      icon: di:glance
+    # GPUStack and its worker are grouped: the worker appears as a child under
+    # GPUStack and its state (warn/down) propagates to the parent tile.
+    gpustack:
+      id: gpustack
+      name: GPUStack
+      description: AI control plane
+      url: https://${TAILNET_DOMAIN}:8443/
+      icon: mdi:server-network
+    gpustack-worker:
+      parent: gpustack
+      name: GPU worker
+      description: GPUStack inference worker
+      icon: mdi:chip
+    comfyui-r9700:
+      name: ComfyUI
+      description: Image generation
+      url: https://${TAILNET_DOMAIN}:8444/
+      icon: di:comfyui

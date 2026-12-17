@@ -1,0 +1,54 @@
+# Grouped links for the Services page. Relative URLs share the tailnet origin
+# served by Traefik; absolute URLs are Tailscale Serve ports.
+- type: bookmarks
+  title: Service links
+  groups:
+    - title: Media
+      color: 152 60 45
+      links:
+        - title: qBittorrent
+          description: Torrents & downloads
+          url: /qbit/
+          icon: si:qbittorrent
+        - title: Calibre-Web
+          description: Ebook library
+          url: /ebooks/
+          icon: si:calibreweb
+
+    - title: AI & GPU
+      color: 270 65 60
+      links:
+        # GPUStack owns a whole origin (no base-path support), so it lives on
+        # its own Traefik entrypoint at :8443.
+        - title: GPUStack
+          description: Model serving & GPU cluster
+          url: https://${TAILNET_DOMAIN}:8443/
+          icon: mdi:server-network
+        # ComfyUI runs on the host via its Tailscale Serve rule on :8444.
+        - title: ComfyUI
+          description: Node-based image generation
+          url: https://${TAILNET_DOMAIN}:8444/
+          icon: di:comfyui
+        # SD WebUI runs on the host via apps/sd-webui (Tailscale Serve :8445).
+        - title: SD WebUI
+          description: Stable Diffusion Forge Neo
+          url: https://${TAILNET_DOMAIN}:8445/
+          icon: sh:automatic1111
+
+    - title: Infrastructure
+      color: 199 80 55
+      links:
+        # Cockpit is a rootful host container; Tailscale Serve exposes it on
+        # :8446 (apps/cockpit).
+        - title: Cockpit
+          description: Server admin & terminal
+          url: https://${TAILNET_DOMAIN}:8446/
+          icon: di:cockpit
+        - title: Traefik
+          description: Reverse proxy dashboard
+          url: /traefik/
+          icon: si:traefikproxy
+        - title: Glance
+          description: This dashboard
+          url: /
+          icon: di:glance

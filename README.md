@@ -64,3 +64,18 @@ See `apps/samba/README.md` for the SELinux caveat.
 `~/Documents/sd-webui-forge-neo/webui-user.sh` on `127.0.0.1:7860` via a
 systemd user unit and exposes it on the tailnet with Tailscale Serve on `:8445`
 (linked from Glance). See `apps/sd-webui/README.md`.
+
+## Cockpit (host-level)
+
+`apps/cockpit/` configures Bazzite's stock rootful Cockpit container on
+`127.0.0.1:9090` (loopback only), enables localhost-only SSH password auth for
+its host login, and exposes it on the tailnet with Tailscale Serve on `:8446`
+(linked from Glance). Because it is a rootful system service, `scripts/stack.sh`
+does not manage it; apply it directly:
+
+```sh
+apps/cockpit/setup.sh --check   # verify, change nothing
+apps/cockpit/setup.sh           # prompts for sudo
+```
+
+See `apps/cockpit/README.md`.

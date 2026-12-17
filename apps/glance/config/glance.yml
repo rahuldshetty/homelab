@@ -5,10 +5,14 @@ theme:
   positive-color: 152 90 55
   negative-color: 348 100 68
   text-saturation-multiplier: 0.9
+  # Served from the mounted config directory; see assets/custom.css.
+  custom-css-file: /assets/custom.css
 
 server:
   # Behind Traefik: read X-Forwarded-* for the real client address.
   proxied: true
+  # Config dir is mounted at /app/config (see glance.container).
+  assets-path: /app/config/assets
 
 pages:
   - name: Home
@@ -53,35 +57,12 @@ pages:
         widgets:
           - $include: widgets/containers.yml
 
-          - type: bookmarks
-            groups:
-              - title: Services
-                links:
-                  - title: qBittorrent
-                    url: /qbit/
-                  - title: Calibre-Web
-                    url: /ebooks/
-                  # GPUStack owns a whole origin (no base-path support), so it
-                  # lives on its own Traefik entrypoint rather than a path here.
-                  - title: GPUStack
-                    url: https://${TAILNET_DOMAIN}:8443/
-                  # ComfyUI runs on the host via `scripts/tailscale-serve.sh`
-                  # in the comfyUI project (Tailscale Serve on port 8444).
-                  - title: ComfyUI
-                    url: https://${TAILNET_DOMAIN}:8444/
-                  # SD WebUI runs on the host via apps/sd-webui (Tailscale Serve
-                  # on port 8445).
-                  - title: SD WebUI
-                    url: https://${TAILNET_DOMAIN}:8445/
-                  - title: Traefik
-                    url: /traefik/
+          - $include: widgets/traefik.yml
 
       - size: full
         widgets:
+          - $include: widgets/services.yml
+
           - $include: widgets/qbittorrent.yml
 
           - $include: widgets/qbittorrent-counts.yml
-
-      - size: small
-        widgets:
-          - $include: widgets/traefik.yml

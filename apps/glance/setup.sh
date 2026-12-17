@@ -5,8 +5,9 @@
 #   apps/glance/setup.sh --check   verify only, change nothing
 #
 # Resolves the tailnet name Glance needs for absolute links on pages it serves
-# at "/" -- the GPUStack bookmark points at a different port -- and renders
-# glance.env (gitignored), which the unit passes with EnvironmentFile=. Same
+# at "/" -- the GPUStack, ComfyUI, SD WebUI and Cockpit links point at different
+# ports -- and renders glance.env (gitignored), which the unit passes with
+# EnvironmentFile=. Same
 # resolution order as apps/traefik/setup.sh: .env TAILNET_DOMAIN first, then
 # `tailscale status --json`.
 

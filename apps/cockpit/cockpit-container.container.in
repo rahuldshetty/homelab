@@ -1,0 +1,23 @@
+# Installed to /etc/containers/systemd/cockpit-container.container, overriding
+# Bazzite's stock /usr/share/containers/systemd/cockpit-container.container.
+#
+# label-run enters the host's network/UTS namespaces, mounts the host filesystem
+# at /host, installs PAM config and binds its TLS listener in the host netns.
+# Pin the address to loopback; Tailscale Serve terminates the tailnet TLS and
+# proxies to it, so :9090 is never exposed on LAN/interfaces.
+[Unit]
+Description=Cockpit Container
+After=network-online.target
+Wants=network-online.target
+
+[Container]
+Image=quay.io/cockpit/ws:374
+ContainerName=cockpit-ws
+Volume=/:/host
+PodmanArgs=--privileged --pid=host --cgroups=split
+Exec=/container/label-run --address 127.0.0.1 --port 9090
+Environment=NAME=cockpit-ws
+
+[Service]
+Restart=always
+KillMode=mixed
