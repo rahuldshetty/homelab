@@ -87,8 +87,20 @@ GPUStack inference images bundle ROCm. Do not add empty bind mounts for it.
 ## Ports
 
 Host network, bound by the worker on the host: `10150` (worker API),
-`10151` (metrics), `40000-40063` (inference). All are above 1024, so the
-default FedoraWorkstation zone already allows them on LAN/tailnet.
+`10151` (metrics; the unit passes `--disable-worker-metrics`), `40000-40063`
+(inference). All are above 1024, so the default FedoraWorkstation zone already
+allows them on LAN/tailnet.
+
+## Resource tuning
+
+- `Exec=--disable-worker-metrics` skips the `:10151` metrics exporter; metrics
+  are not scraped in this setup.
+- systemd `MemoryHigh=1G`, `MemoryMax=2G`, `MemorySwapMax=0`,
+  `CPUWeight=50`, `CPUQuota=100%`, `TasksMax=256` cap the worker unit. Idle
+  cgroup memory is ~0.9 GiB (worker Python process plus its model-file-manager
+  child).
+- Model containers are created as siblings through Podman, not nested under
+  this unit; its memory/CPU limits do not apply to inference containers.
 
 ## Notes and limits
 

@@ -40,11 +40,24 @@ SecurityLabelDisable=true
 NoNewPrivileges=true
 # Give GPUStack's child containers/backends time to shut down.
 StopTimeout=60
+# Metrics are not scraped here; skip the :10151 exporter.
+Exec=--disable-worker-metrics
 
 [Service]
 Restart=always
 # A cold image pull can exceed systemd's 90s start limit.
 TimeoutStartSec=900
+# Idle is ~0.9 GiB cgroup memory (worker Python process plus its unconditional
+# model-file-manager child). MemoryHigh throttles/reclaims first; MemoryMax is
+# the hard cap. Swap is disabled so a runaway process restarts instead of
+# thrashing the host. Model containers are siblings created via Podman, so
+# these limits do not apply to inference containers.
+MemoryHigh=1G
+MemoryMax=2G
+MemorySwapMax=0
+CPUWeight=50
+CPUQuota=100%
+TasksMax=256
 
 [Install]
 WantedBy=default.target

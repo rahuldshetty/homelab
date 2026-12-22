@@ -41,6 +41,27 @@ inode creation, so this has to happen before the first write).
 Model weights are large and disposable; the database is small and not. Back up
 `appdata`; prune `models` freely.
 
+## Resource tuning
+
+The unit runs without built-in observability or metric exporters and caps the
+container's resources:
+
+- `--disable-builtin-observability --disable-metrics` skips embedded
+  Prometheus/Grafana and the metrics endpoints. Remove these flags to re-enable
+  them.
+- `--gateway-concurrency 2` cuts Envoy's idle RSS from ~1.9 GiB to ~0.9 GiB by
+  using two gateway worker threads instead of 16. The embedded gateway stays
+  enabled because model routes and external API endpoints are served there.
+- `GPUSTACK_DB_POOL_SIZE=10` and `GPUSTACK_DB_MAX_OVERFLOW=5` bound embedded
+  PostgreSQL's connection pool (defaults are 30/20).
+- systemd `MemoryHigh=2G`, `MemoryMax=3G`, `MemorySwapMax=0`,
+  `CPUWeight=50`, `CPUQuota=200%`, `TasksMax=512` guard against leaks and swap
+  thrashing.
+
+Measured idle cgroup memory is ~1.7 GiB after these changes (down from ~4 GiB
+with defaults). Models remain reachable through Traefik at
+`https://<host>.<tailnet>.ts.net:8443/` for clients on the tailnet.
+
 ## First login
 
 User `admin`, password from:

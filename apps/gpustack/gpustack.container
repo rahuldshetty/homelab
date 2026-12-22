@@ -6,6 +6,10 @@ ContainerName=gpustack
 Image=docker.io/gpustack/gpustack:v2.3.1
 Network=media.network
 Environment=TZ=Asia/Kolkata
+# Single-node embedded PostgreSQL: the 30+20 default pool is mostly idle
+# connections, each an extra backend process and some RAM.
+Environment=GPUSTACK_DB_POOL_SIZE=10
+Environment=GPUSTACK_DB_MAX_OVERFLOW=5
 # Server state: embedded PostgreSQL, config and generated secrets. nocow; see
 # setup.sh.
 Volume=%h/media/appdata/gpustack:/var/lib/gpustack:Z
@@ -14,7 +18,10 @@ Volume=%h/media/appdata/gpustack:/var/lib/gpustack:Z
 # setup.sh.
 Volume=%h/media/models/gpustack:/cache:Z
 # ENTRYPOINT is `gpustack start`; these are its arguments.
-Exec=--data-dir /var/lib/gpustack --cache-dir /cache
+# No built-in Grafana/Prometheus or metrics exporters; Envoy's default 16
+# worker threads cost ~1 GiB RSS idle, 2 is plenty for one worker. The embedded
+# gateway stays enabled: model routes and external API endpoints live there.
+Exec=--data-dir /var/lib/gpustack --cache-dir /cache --disable-builtin-observability --disable-metrics --gateway-concurrency 2
 NoNewPrivileges=true
 # Embedded PostgreSQL and the gateway get time to shut down cleanly.
 StopTimeout=60
@@ -31,6 +38,15 @@ Label=traefik.http.services.gpustack.loadbalancer.server.port=80
 Restart=always
 # A cold image pull (~1.9 GB) can exceed systemd's 90s start limit.
 TimeoutStartSec=900
+# Idle is ~1.7 GiB cgroup memory with the tuning above. MemoryHigh throttles/
+# reclaims first; MemoryMax is the hard cap. Swap is disabled so a runaway
+# process restarts instead of thrashing the host.
+MemoryHigh=2G
+MemoryMax=3G
+MemorySwapMax=0
+CPUWeight=50
+CPUQuota=200%
+TasksMax=512
 
 [Install]
 WantedBy=default.target
