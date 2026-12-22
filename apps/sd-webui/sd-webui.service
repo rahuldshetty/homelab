@@ -5,6 +5,7 @@ Wants=network-online.target
 
 [Service]
 Type=simple
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
 WorkingDirectory=%h/Documents/sd-webui-forge-neo
 ExecStart=%h/Documents/sd-webui-forge-neo/webui-user.sh
 Restart=on-failure
