@@ -19,6 +19,11 @@ Environment=GPUSTACK_RUNTIME_PODMAN_HOST=http+unix:///run/podman/podman.sock
 # runtime plugin. It writes <kind>.yaml here; host Podman resolves amd.com/gpu
 # through its cdi_spec_dirs (see setup.sh and the mount below).
 Environment=GPUSTACK_RUNTIME_DEPLOY_CDI_SPECS_DIRECTORY=/var/run/cdi
+# Mirrored deployment copies the worker's mounts into model containers.
+# /var/lib/gpustack is an unused anonymous image volume; gpustack-runtime
+# passes its volume name as a bind source, which Podman rejects at start. Keep
+# the image's default ignore list and skip /var/lib/gpustack too.
+Environment=GPUSTACK_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT_IGNORE_VOLUMES=/var/run/cdi;/usr/local/PPU_SDK;/opt/maca;/usr/local/corex;/opt/dtk;/etc/dmi_mig_config;/usr/local/neuware;/opt/ascend/ascend-toolkit;/opt/rocm;/opt/rocm/lib;/var/lib/gpustack
 # Server URL, registration token, worker name/IP and data dirs; rendered by
 # setup.sh because a Quadlet file cannot read .env.
 EnvironmentFile=%h/Documents/minipc/apps/gpustack-worker/worker.env

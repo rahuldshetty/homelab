@@ -84,6 +84,37 @@ The UI command also mounts `/opt/rocm` from the host and uses `--runtime amd`.
 Neither is needed here: `/opt/rocm` does not exist on this machine and the
 GPUStack inference images bundle ROCm. Do not add empty bind mounts for it.
 
+## Podman runtime
+
+Podman 6 reports `HostConfig.Runtime` as `oci` even for default/crun
+containers. `gpustack-runtime` mirrors that value into the model container
+create request and Podman rejects the unknown runtime name. `setup.sh` writes a
+`containers.conf.d` drop-in mapping runtime `oci` to `/usr/bin/crun`; restart
+`podman.service` after rendering it.
+
+Mirrored deployment also copies the worker's mounts. The image's anonymous
+`/var/lib/gpustack` volume is unused (data lives in the media bind mounts) and
+is passed as a volume name that Podman treats as a bind source, so the unit adds
+it to `GPUSTACK_RUNTIME_DEPLOY_MIRRORED_DEPLOYMENT_IGNORE_VOLUMES`, keeping the
+image's default ignore list.
+
+## Container images
+
+GPUStack's bundled `gpustack-runtime 0.2.7.post2` calls `APIClient.pull()`,
+which `podman-py 5.6.0` no longer exposes. If a workload image is missing from
+host Podman storage, its fallback pull fails with `AttributeError` instead of
+pulling. `setup.sh` pre-pulls the tiny runtime helper images
+(`gpustack/runtime:pause` and `:health`); inference engine images must be
+pulled on the host before deploying:
+
+```sh
+podman pull ghcr.io/<engine-image>:<tag>
+```
+
+Custom backend image tags can age out of the registry (for example an old
+`llama-cpp-rdna-boosts` release); verify the tag in the GPUStack inference
+backend definition still resolves before deploying.
+
 ## Ports
 
 Host network, bound by the worker on the host: `10150` (worker API),

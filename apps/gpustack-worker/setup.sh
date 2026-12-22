@@ -29,6 +29,7 @@ MODELS="${USER_HOME}/media/models/gpustack-worker"
 # amd.com/gpu there when GPUStack asks it to create a model container.
 CDI_DIR="${USER_HOME}/.local/share/gpustack-worker/cdi"
 CDI_CONF="${XDG_CONFIG_HOME:-${USER_HOME}/.config}/containers/containers.conf.d/90-gpustack-cdi.conf"
+RUNTIME_CONF="${XDG_CONFIG_HOME:-${USER_HOME}/.config}/containers/containers.conf.d/91-gpustack-oci-runtime.conf"
 
 # stack.sh already loads .env; this allows running the script directly.
 if [[ -f "$DOTENV" ]]; then
@@ -130,6 +131,57 @@ if (( cdi_conf_changed )); then
   note 'restart the Podman API for the new cdi_spec_dirs, then Traefik for its socket:'
   note "  systemctl --user restart podman.socket && scripts/stack.sh restart traefik.service"
 fi
+
+# Podman 6 reports HostConfig.Runtime as "oci" for containers created with its
+# default runtime, and gpustack-runtime's mirrored deployment copies that into
+# model containers. Podman rejects the unknown runtime name, so define "oci" as
+# an alias of the host crun runtime.
+runtime_rendered='[engine.runtimes]
+oci = ["/usr/bin/crun"]'
+runtime_conf_changed=0
+if [[ -f "$RUNTIME_CONF" ]] && [[ "$(cat "$RUNTIME_CONF")" == "$runtime_rendered" ]]; then
+  ok "${RUNTIME_CONF#"${USER_HOME}"/} up to date"
+elif (( CHECK_ONLY )); then
+  bad "${RUNTIME_CONF#"${USER_HOME}"/} is missing or stale -- run: scripts/stack.sh setup gpustack-worker"
+  failed=1
+else
+  mkdir -p "$(dirname "$RUNTIME_CONF")"
+  tmp="$(mktemp "${RUNTIME_CONF}.XXXXXX")"
+  printf '%s\n' "$runtime_rendered" > "$tmp"
+  mv "$tmp" "$RUNTIME_CONF"
+  did "rendered ${RUNTIME_CONF#"${USER_HOME}"/}"
+  runtime_conf_changed=1
+  changed=$((changed + 1))
+fi
+if (( runtime_conf_changed )); then
+  note 'restart the Podman API to load the oci runtime alias:'
+  note '  systemctl --user restart podman.service'
+fi
+
+# --- runtime helper images --------------------------------------------------
+
+# gpustack-runtime 0.2.7.post2 calls APIClient.pull(), which podman-py 5.6.0
+# no longer exposes, so its fallback pull fails with AttributeError. Pre-pull
+# the tiny pause/health images through host Podman; the worker sees the same
+# store through podman.sock. Inference engine images must also be pre-pulled
+# (see README).
+for img in docker.io/gpustack/runtime:pause docker.io/gpustack/runtime:health; do
+  short="${img#docker.io/}"
+  if podman image exists "$img" >/dev/null 2>&1; then
+    ok "image ${short}"
+  elif (( CHECK_ONLY )); then
+    bad "missing image ${short} -- run: podman pull ${img}"
+    failed=1
+  else
+    if podman pull "$img" >/dev/null; then
+      did "pulled ${short}"
+      changed=$((changed + 1))
+    else
+      bad "failed to pull ${short}"
+      failed=1
+    fi
+  fi
+done
 
 # --- tailnet name -----------------------------------------------------------
 
