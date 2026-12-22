@@ -54,9 +54,9 @@ container's resources:
   enabled because model routes and external API endpoints are served there.
 - `GPUSTACK_DB_POOL_SIZE=10` and `GPUSTACK_DB_MAX_OVERFLOW=5` bound embedded
   PostgreSQL's connection pool (defaults are 30/20).
-- systemd `MemoryHigh=2G`, `MemoryMax=3G`, `MemorySwapMax=0`,
+- systemd `MemoryHigh=3G`, `MemoryMax=4G`, `MemorySwapMax=0`,
   `CPUWeight=50`, `CPUQuota=200%`, `TasksMax=512` guard against leaks and swap
-  thrashing.
+  thrashing. The soft limit leaves headroom above the ~1.7 GiB idle footprint.
 
 Measured idle cgroup memory is ~1.7 GiB after these changes (down from ~4 GiB
 with defaults). Models remain reachable through Traefik at

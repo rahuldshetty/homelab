@@ -38,11 +38,12 @@ Label=traefik.http.services.gpustack.loadbalancer.server.port=80
 Restart=always
 # A cold image pull (~1.9 GB) can exceed systemd's 90s start limit.
 TimeoutStartSec=900
-# Idle is ~1.7 GiB cgroup memory with the tuning above. MemoryHigh throttles/
-# reclaims first; MemoryMax is the hard cap. Swap is disabled so a runaway
-# process restarts instead of thrashing the host.
-MemoryHigh=2G
-MemoryMax=3G
+# Idle is ~1.7 GiB cgroup memory with the tuning above; MemoryHigh leaves
+# headroom for UI/model-catalog bursts so allocations are not throttled at
+# idle. MemoryMax is the hard cap. Swap is disabled so a runaway process
+# restarts instead of thrashing the host.
+MemoryHigh=3G
+MemoryMax=4G
 MemorySwapMax=0
 CPUWeight=50
 CPUQuota=200%

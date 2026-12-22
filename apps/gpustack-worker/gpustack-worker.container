@@ -8,6 +8,9 @@ Image=docker.io/gpustack/gpustack:v2.3.1
 # port range, both bound on the host.
 Network=host
 Environment=TZ=Asia/Kolkata
+# Hugging Face Xet (hf_xet) stalled at 0 bytes on disk while buffering the
+# download in memory (~1 GiB+ RSS) here. Use the standard HTTP streamer.
+Environment=HF_HUB_DISABLE_XET=1
 # gpustack-runtime selects its Podman deployer from this socket. The value is
 # also the built-in default; stated here so a stray CONTAINER_HOST cannot
 # redirect the worker to another runtime.
@@ -48,12 +51,14 @@ Restart=always
 # A cold image pull can exceed systemd's 90s start limit.
 TimeoutStartSec=900
 # Idle is ~0.9 GiB cgroup memory (worker Python process plus its unconditional
-# model-file-manager child). MemoryHigh throttles/reclaims first; MemoryMax is
-# the hard cap. Swap is disabled so a runaway process restarts instead of
-# thrashing the host. Model containers are siblings created via Podman, so
-# these limits do not apply to inference containers.
-MemoryHigh=1G
-MemoryMax=2G
+# model-file-manager child); model downloads add ~0.4 GiB per spawned worker,
+# so keep MemoryHigh above the working set or the kernel throttles allocations
+# (memory.high pressure stalls downloads). MemoryMax is the hard cap. Swap is
+# disabled so a runaway process restarts instead of thrashing the host. Model
+# containers are siblings created via Podman, so these limits do not apply to
+# inference containers.
+MemoryHigh=3G
+MemoryMax=4G
 MemorySwapMax=0
 CPUWeight=50
 CPUQuota=100%

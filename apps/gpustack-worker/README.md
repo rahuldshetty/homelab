@@ -95,10 +95,16 @@ allows them on LAN/tailnet.
 
 - `Exec=--disable-worker-metrics` skips the `:10151` metrics exporter; metrics
   are not scraped in this setup.
-- systemd `MemoryHigh=1G`, `MemoryMax=2G`, `MemorySwapMax=0`,
+- `HF_HUB_DISABLE_XET=1` forces Hugging Face downloads through standard HTTP
+  streaming. With Xet enabled, `hf_xet` buffered this model's download in memory
+  while the `.incomplete` file stayed at 0 bytes; standard HTTP writes as it
+  downloads.
+- systemd `MemoryHigh=3G`, `MemoryMax=4G`, `MemorySwapMax=0`,
   `CPUWeight=50`, `CPUQuota=100%`, `TasksMax=256` cap the worker unit. Idle
   cgroup memory is ~0.9 GiB (worker Python process plus its model-file-manager
-  child).
+  child); each model download spawns another worker process (~0.4 GiB), so the
+  soft limit leaves room for concurrent download workers rather than stalling
+  allocations under memory.high pressure.
 - Model containers are created as siblings through Podman, not nested under
   this unit; its memory/CPU limits do not apply to inference containers.
 
