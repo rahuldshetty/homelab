@@ -1,0 +1,139 @@
+# GPUStack custom inference backend profile.
+#
+# Engine: Radiance (https://radiance.stilldeadco.de/) -- modular C++ and HIP
+#   inference engine for AMD GPUs and x86 CPUs.
+# Image: docker.io/stilldeadcode/radiance:2.13.0
+#   Docker Hub, single-arch linux/amd64. `2.13.0` was the immutable release tag
+#   and digest at time of writing:
+#     sha256:0e00ca2f8243da7e35f79df0eb0a57f76e0d1370034456f96bfada9d5ca0c328
+#   (`latest` resolved to the same digest on 2026-12-23). Keep the pinned tag,
+#   not `latest`, so deployments stay reproducible. The image is FROM scratch:
+#   it has busybox /bin/sh, jq, curl, the engine and tools under /opt/radiance,
+#   runs as UID 65532, and ENTRYPOINT is `radiance`, which reads all settings
+#   from one YAML file named by `--config` (there are no serving CLI flags).
+#   Bundled kernel targets (radiance.gpu-targets label):
+#     gfx1201;gfx12-generic;gfx11-generic;gfx1150;gfx1151;gfx1152
+#   The Radeon AI PRO R9700 is gfx1201, so it is covered natively -- no
+#   HSA_OVERRIDE_GFX_VERSION is needed.
+#
+# Import: Model Service -> Inference Backends -> Add Backend -> YAML import
+#   (paste this file). The backend and version names must end in `-custom`.
+#   GPUStack pulls and manages the image, but gpustack-runtime 0.2.7.post2
+#   cannot pull inference images itself (see apps/gpustack-worker/README.md),
+#   so pre-pull on the worker host before the first deploy:
+#     podman pull docker.io/stilldeadcode/radiance:2.13.0
+#
+# Config generation:
+#   GPUStack custom backends have no volume-mount setting and radiance expects
+#   a config file, so the version entrypoint overrides the image entrypoint
+#   with a small /bin/sh wrapper. The wrapper renders /tmp/radiance.yaml from
+#   the deployment's environment as JSON (valid YAML; passed through jq, so
+#   model names and paths are escaped safely), validates it with
+#   `radiance --config ... --check`, then execs radiance as PID 1 so its
+#   SIGTERM handler runs on container stop.
+#
+# Placeholders substituted by GPUStack when the instance is scheduled. The UI
+# copies default_env into the deployment's Environment Variables when this
+# backend is selected:
+#   RADIANCE_MODEL_PATH  <- {{model_path}}  mounted model file or checkpoint dir
+#   RADIANCE_MODEL_NAME  <- {{model_name}}  deployment name, served as model id
+#   RADIANCE_PORT        <- {{port}}        allocated serving port
+#   RADIANCE_TP          <- {{gpu_count}}   tensor-parallel size (1, 2, 3, 4, 8)
+#
+# Optional deployment Environment Variable:
+#   RADIANCE_MODEL_CONFIG  JSON object merged into models.<name>, e.g.
+#     {"max-num-seqs": 8, "max-model-len": 200000, "kv-cache-dtype": "i8"}
+#   Keys are radiance's per-model keys (`radiance --help` lists them, e.g.
+#   max-num-seqs, max-model-len, max-num-batched-tokens, kv-cache-dtype,
+#   placement, host-pool-mib, prefix-cache-mib, num-speculative-tokens,
+#   vision-tower-placement, plugin-options). Values override the generated
+#   `model` and `tp` keys if named. `radiance --check` runs at startup, so an
+#   unknown key or bad type fails the container with radiance's own error.
+#
+# Notes and limits:
+# - Backend Parameters are rejected by the wrapper: radiance takes settings
+#   only from its config file, not argv. Use RADIANCE_MODEL_CONFIG instead.
+# - No API key is configured. GPUStack strips the client's Authorization header
+#   before proxying and has no upstream-key setting, so configuring radiance's
+#   api-key / api-key-env would 401 every request. GPUStack's own API auth still
+#   fronts clients, and without a key radiance keeps its admin routes
+#   loopback-only, but its /v1/* routes are reachable on the worker's
+#   host-network port, like every custom backend instance here.
+# - GPUStack's runtime selects the scheduled cards with ROCR_VISIBLE_DEVICES /
+#   HIP_VISIBLE_DEVICES and CDI, so radiance sees only those cards; `tp` is set
+#   from gpu_count. Override RADIANCE_TP in the deployment env only if you need
+#   a different world size (radiance refuses unsupported values).
+# - The wrapper writes /tmp/radiance.yaml; /tmp is writable by UID 65532 and
+#   the image's XDG_CACHE_HOME is /tmp/.cache. Model files are mounted by
+#   GPUStack at {{model_path}}.
+# - GPUStack's custom runtime runs containers privileged, which covers
+#   radiance's seccomp needs (io_uring and NUMA binding calls). memlock stays at
+#   Podman's 8 MiB default: radiance's GPU paths pin host memory through driver
+#   userptr mappings, which RLIMIT_MEMLOCK does not charge; only host-mlock
+#   paths (e.g. ngram-placement: ram on the CPU backend) need a larger limit,
+#   which a custom backend definition cannot set.
+# - With one model declared, radiance's preload: auto loads it before opening
+#   the listener, so GPUStack's /health check answering 200 means the model is
+#   loaded and ready.
+#
+backend_name: radiance-custom
+owner_principal_id: null
+
+description: >
+  Radiance is a modular C++/HIP inference engine for AMD GPUs and x86 CPUs. It
+  serves language, embedding, rerank, vision, image, video, audio and 3D models
+  through OpenAI-, Anthropic- and llama-server-compatible APIs, several in one
+  process. The published image bundles ROCm 10.1 and kernels built for gfx1201,
+  gfx12-generic, gfx11-generic, gfx1150, gfx1151 and gfx1152, covering the
+  Radeon AI PRO R9700 (gfx1201) natively. Models are .rad containers, Hugging
+  Face checkpoint directories or supported checkpoints
+  (GGUF where the architecture plugin maps its tensor names). GPUStack passes
+  the model path, deployment name, port and GPU count as environment variables;
+  this profile renders radiance's config file at container start. Tune
+  per-model keys with the RADIANCE_MODEL_CONFIG environment variable, a JSON
+  object such as {"max-num-seqs": 8, "max-model-len": 200000, "kv-cache-dtype": "i8"}.
+
+default_version: 2.13.0-custom
+
+default_run_command: ''
+default_backend_param: []
+
+health_check_path: /health
+parameter_format: space
+common_parameters: []
+
+default_env:
+  RADIANCE_MODEL_PATH: "{{model_path}}"
+  RADIANCE_MODEL_NAME: "{{model_name}}"
+  RADIANCE_PORT: "{{port}}"
+  RADIANCE_TP: "{{gpu_count}}"
+
+version_configs:
+  2.13.0-custom:
+    image_name: docker.io/stilldeadcode/radiance:2.13.0
+    custom_framework: rocm
+    run_command: null
+    # Replaces the image's `radiance` entrypoint. shlex-split by GPUStack;
+    # `radiance` after the closing quote is $0 for the wrapper so any user
+    # Backend Parameters land in "$@" and are rejected explicitly.
+    entrypoint: |-
+      /bin/sh -c '
+      set -eu
+      if [ "$#" -gt 0 ]; then
+        echo "radiance-custom: Backend Parameters are not supported; put radiance model settings in RADIANCE_MODEL_CONFIG (JSON object) instead." >&2
+        exit 2
+      fi
+      : "${RADIANCE_MODEL_NAME:?RADIANCE_MODEL_NAME-not-set}"
+      : "${RADIANCE_MODEL_PATH:?RADIANCE_MODEL_PATH-not-set}"
+      : "${RADIANCE_PORT:?RADIANCE_PORT-not-set}"
+      tp="${RADIANCE_TP:-1}"
+      extra="${RADIANCE_MODEL_CONFIG:-}"
+      [ -n "$extra" ] || extra="{}"
+      printf "%s" "$extra" | jq -e "type == \"object\"" >/dev/null || {
+        echo "radiance-custom: RADIANCE_MODEL_CONFIG must be a JSON object" >&2
+        exit 2
+      }
+      jq -n --arg name "$RADIANCE_MODEL_NAME" --arg model "$RADIANCE_MODEL_PATH" --argjson port "$RADIANCE_PORT" --argjson tp "$tp" --argjson extra "$extra" "{server:{host:\"0.0.0.0\",port:\$port},models:{(\$name):({model:\$model,tp:\$tp} + \$extra)}}" > /tmp/radiance.yaml
+      radiance --config /tmp/radiance.yaml --check
+      exec radiance --config /tmp/radiance.yaml
+      ' radiance
