@@ -24,7 +24,7 @@ DOTENV="${REPO_ROOT}/.env"
 GENERATED="${APP_DIR}/worker.env"
 USER_HOME="$(getent passwd "$(id -un)" | cut -d: -f6)"
 APPDATA="${USER_HOME}/media/appdata/gpustack-worker"
-MODELS="${USER_HOME}/media/models/gpustack-worker"
+MODELS="${USER_HOME}/models/gpustack-worker"
 # Host side of the worker's /var/run/cdi (see the unit). Host Podman resolves
 # amd.com/gpu there when GPUStack asks it to create a model container.
 CDI_DIR="${USER_HOME}/.local/share/gpustack-worker/cdi"

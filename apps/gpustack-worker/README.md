@@ -40,14 +40,16 @@ socket, not nested.
    ```
 
 The token is rendered to `worker.env` (mode 600, gitignored); the unit reads it
-with `EnvironmentFile=`. Setup creates both directories with CoW off.
+with `EnvironmentFile=`. Setup creates both directories with CoW off. The model
+cache lives on the dedicated NVMe at `~/models/gpustack-worker` (mounted at
+`/var/home/rahul/models`), while appdata stays under `~/media`.
 
 ## Data and why the paths match
 
 | Host | Container | Use |
 | --- | --- | --- |
 | `~/media/appdata/gpustack-worker` | same path | worker state, backends, logs |
-| `~/media/models/gpustack-worker` | same path | model cache |
+| `~/models/gpustack-worker` | same path | model cache |
 
 They are mounted at their **own host paths** (`%h/...:%h/...`). GPUStack tells
 the Podman API to mount paths from `GPUSTACK_CACHE_DIR` into model containers;

@@ -31,7 +31,7 @@ EnvironmentFile=%h/Documents/minipc/apps/gpustack-worker/worker.env
 # API for the inference containers it creates, and Podman resolves them on the
 # host, not inside this container.
 Volume=%h/media/appdata/gpustack-worker:%h/media/appdata/gpustack-worker:z
-Volume=%h/media/models/gpustack-worker:%h/media/models/gpustack-worker:z
+Volume=%h/models/gpustack-worker:%h/models/gpustack-worker:z
 # Generated CDI specs must land where the host Podman (the process creating the
 # model containers through the socket) can read them.
 Volume=%h/.local/share/gpustack-worker/cdi:/var/run/cdi:z
